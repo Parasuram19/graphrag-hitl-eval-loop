@@ -121,6 +121,17 @@ curl -X POST "http://127.0.0.1:8000/api/v1/ingest/document" \
   }'
 ```
 
+### 1b. Ingest a PDF / DOCX File (Structure-Aware Docling & Unstructured + OpenRouter Insights)
+```bash
+curl -X POST "http://127.0.0.1:8000/api/v1/ingest/file" \
+  -F "file=@./policy.pdf" \
+  -F "title=Security Policy" \
+  -F "allowed_roles=Engineering,Security" \
+  -F "parser_preference=auto" \
+  -F "auto_extract=true"
+```
+*Parses hierarchical sections and tables into Markdown, splits with structure-aware chunking, and uses OpenRouter to extract entities, relationships, and document insights.*
+
 ### 2. Query the Agent (with ACL)
 ```bash
 curl -X POST "http://127.0.0.1:8000/api/v1/agent/query" \

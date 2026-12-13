@@ -6,6 +6,7 @@ from app.controllers.retrieval_controller import RetrievalController
 from app.core.neo4j import Neo4jClient
 from app.repositories.neo4j_repository import Neo4jRepository
 from app.services.chunking_service import ChunkingService
+from app.services.document_parser_service import DocumentParserService
 from app.services.embedding_service import EmbeddingService
 from app.services.graph_extraction_service import GraphExtractionService
 from app.services.ingestion_service import IngestionService
@@ -69,6 +70,11 @@ def get_user_memory_service() -> UserMemoryService:
 
 
 @lru_cache
+def get_document_parser_service() -> DocumentParserService:
+    return DocumentParserService()
+
+
+@lru_cache
 def get_ingestion_service() -> IngestionService:
     return IngestionService(
         repository=get_neo4j_repository(),
@@ -77,6 +83,7 @@ def get_ingestion_service() -> IngestionService:
         graph_extraction_service=get_graph_extraction_service(),
         settings=settings,
         cache_service=get_semantic_cache_service(),
+        document_parser_service=get_document_parser_service(),
     )
 
 

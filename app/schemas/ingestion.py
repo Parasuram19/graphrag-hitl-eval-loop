@@ -22,6 +22,8 @@ class IngestDocumentRequest(BaseModel):
     allowed_roles: list[str] = Field(default_factory=list)
     entities: list[EntityIn] = Field(default_factory=list)
     relationships: list[RelationshipIn] = Field(default_factory=list)
+    auto_extract: bool = True
+    structure_aware: bool = True
 
 
 class IngestDocumentResponse(BaseModel):
@@ -31,3 +33,8 @@ class IngestDocumentResponse(BaseModel):
     entities_created: int
     relationships_created: int
     vector_index: str
+    parser_used: Optional[str] = None
+    tables_detected: int = 0
+    sections_detected: list[str] = Field(default_factory=list)
+    insights: dict[str, Any] = Field(default_factory=dict)
+    markdown_preview: Optional[str] = None

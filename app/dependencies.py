@@ -16,6 +16,11 @@ from app.controllers.feedback_controller import FeedbackController
 from app.services.agent_service import AgentService
 from app.controllers.agent_controller import AgentController
 from app.agents.graphrag_agent import build_graphrag_agent
+from app.services.cache_service import SemanticCacheService
+from app.services.memory_service import UserMemoryService
+from app.services.evaluation_service import EvaluationService
+from app.services.remediation_service import RemediationService
+from app.services.auditor_service import AuditorService
 
 
 
@@ -51,6 +56,19 @@ def get_rrf_service() -> RRFService:
 
 
 @lru_cache
+def get_semantic_cache_service() -> SemanticCacheService:
+    return SemanticCacheService(
+        embedding_service=get_embedding_service(),
+        settings=settings,
+    )
+
+
+@lru_cache
+def get_user_memory_service() -> UserMemoryService:
+    return UserMemoryService(repository=get_neo4j_repository())
+
+
+@lru_cache
 def get_ingestion_service() -> IngestionService:
     return IngestionService(
         repository=get_neo4j_repository(),
@@ -58,6 +76,7 @@ def get_ingestion_service() -> IngestionService:
         embedding_service=get_embedding_service(),
         graph_extraction_service=get_graph_extraction_service(),
         settings=settings,
+        cache_service=get_semantic_cache_service(),
     )
 
 
@@ -96,7 +115,38 @@ def get_agent_service() -> AgentService:
     retrieval_service = get_retrieval_service()
     feedback_service = get_feedback_service()
     agent = build_graphrag_agent(retrieval_service, feedback_service)
-    return AgentService(agent)
+    return AgentService(
+        agent=agent,
+        cache_service=get_semantic_cache_service(),
+        memory_service=get_user_memory_service(),
+    )
+
+
+@lru_cache
+def get_evaluation_service() -> EvaluationService:
+    return EvaluationService(
+        agent_service=get_agent_service(),
+        settings=settings,
+    )
+
+
+@lru_cache
+def get_remediation_service() -> RemediationService:
+    return RemediationService(
+        repository=get_neo4j_repository(),
+        settings=settings,
+        cache_service=get_semantic_cache_service(),
+    )
+
+
+@lru_cache
+def get_auditor_service() -> AuditorService:
+    return AuditorService(
+        repository=get_neo4j_repository(),
+        evaluation_service=get_evaluation_service(),
+        remediation_service=get_remediation_service(),
+        settings=settings,
+    )
 
 
 @lru_cache

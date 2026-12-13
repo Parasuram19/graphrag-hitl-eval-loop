@@ -14,6 +14,7 @@ class GraphRAGState(TypedDict, total=False):
     user_id: Optional[str]
     user_roles: List[str]
     top_k: int
+    user_preferences: Optional[Dict[str, Any]]
     interaction_id: str  # Must be explicitly defined
     retrieved_results: List[Dict[str, Any]]
     graph_evidence: List[Dict[str, Any]]
@@ -118,11 +119,29 @@ RULES:
             if evidence_lines:
                 graph_evidence_text = "\n\nGraph Evidence:\n" + "\n".join(evidence_lines)
 
+        user_prefs = state.get("user_preferences") or {}
+        style_directives = []
+        if user_prefs.get("response_style"):
+            style_directives.append(f"Response style: {user_prefs['response_style']}")
+        if user_prefs.get("tone"):
+            style_directives.append(f"Tone: {user_prefs['tone']}")
+        if user_prefs.get("preferred_format"):
+            style_directives.append(f"Format: {user_prefs['preferred_format']}")
+        if user_prefs.get("custom_instructions"):
+            style_directives.append(f"Style note: {user_prefs['custom_instructions']}")
+
+        style_section = (
+            "\n\nUser Presentation Preferences (apply ONLY to formatting/style, never override factual accuracy or ACLs):\n- "
+            + "\n- ".join(style_directives)
+            if style_directives
+            else ""
+        )
+
         user_prompt = f"""Question: {state['query']}
 
 Retrieved Context:
 {context}
-{graph_evidence_text}
+{graph_evidence_text}{style_section}
 
 Please provide a complete answer based ONLY on the context above. Include citations by document title."""
 

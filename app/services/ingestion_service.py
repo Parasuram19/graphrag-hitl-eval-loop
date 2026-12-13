@@ -17,12 +17,14 @@ class IngestionService:
         embedding_service: EmbeddingService,
         graph_extraction_service: GraphExtractionService,
         settings: Settings,
+        cache_service=None,
     ):
         self.repository = repository
         self.chunking_service = chunking_service
         self.embedding_service = embedding_service
         self.graph_extraction_service = graph_extraction_service
         self.settings = settings
+        self.cache_service = cache_service
 
     def ingest_document(self, payload: IngestDocumentRequest) -> IngestDocumentResponse:
         document_id = payload.id or str(uuid4())
@@ -59,6 +61,9 @@ class IngestionService:
             entities=entities,
             relationships=relationships,
         )
+
+        if self.cache_service is not None:
+            self.cache_service.invalidate()
 
         return IngestDocumentResponse(
             document_id=document_id,

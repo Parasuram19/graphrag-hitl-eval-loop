@@ -3,7 +3,16 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api.routes import ingestion, retrieval, feedback, agent
+from app.api.routes import (
+    ingestion,
+    retrieval,
+    feedback,
+    agent,
+    evaluation,
+    auditor,
+    remediation,
+    memory,
+)
 
 
 from app.config import settings
@@ -54,6 +63,10 @@ app.include_router(ingestion.router)
 app.include_router(retrieval.router)
 app.include_router(feedback.router)
 app.include_router(agent.router)
+app.include_router(evaluation.router)
+app.include_router(auditor.router)
+app.include_router(remediation.router)
+app.include_router(memory.router)
 
 @app.get("/health")
 def health():

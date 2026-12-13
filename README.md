@@ -148,6 +148,35 @@ curl -X POST "http://127.0.0.1:8000/api/v1/agent/feedback" \
 ```
 *The backend automatically links this feedback to the exact chunks and entities used in that specific interaction.*
 
+### 4. Run Evaluation, Auditor & Admin Remediation
+```bash
+# Phase 1: Evaluate against golden_dataset.json
+curl -X POST "http://127.0.0.1:8000/api/v1/eval/run" -H "Content-Type: application/json" -d '{"use_llm_judge": true}'
+
+# Phase 2: Run Auditor (evaluation + negative feedback clustering + auto-propose issues)
+curl -X POST "http://127.0.0.1:8000/api/v1/auditor/run" -H "Content-Type: application/json" -d '{"auto_propose_fixes": true}'
+
+# Phase 3: Review & approve proposed Cypher patch
+curl -X GET "http://127.0.0.1:8000/api/v1/admin/issues"
+curl -X POST "http://127.0.0.1:8000/api/v1/admin/issues/<issue_id>/review" \
+  -H "Content-Type: application/json" \
+  -d '{"approve": true, "execute": true, "reviewer_id": "admin-1"}'
+
+# Phase 4: Save user response-styling preferences (ACL-safe)
+curl -X PUT "http://127.0.0.1:8000/api/v1/users/user-123/memory" \
+  -H "Content-Type: application/json" \
+  -d '{"response_style": "concise", "tone": "executive", "preferred_format": "bullet_points"}'
+```
+
+### CLI Scripts
+```bash
+# Phase 1 evaluation runner (against running server or in-process service)
+python scripts/run_eval.py --mode http --base-url http://127.0.0.1:8000
+
+# Phase 2 nightly auditor cron runner
+python scripts/nightly_auditor.py
+```
+
 ---
 
 ## 🧪 Testing & CI/CD
@@ -163,12 +192,12 @@ A GitHub Actions workflow (`.github/workflows/tests.yaml`) automatically runs th
 
 ---
 
-## 🗺️ Future Roadmap
+## 🗺️ Roadmap
 
-- [ ] **Auditor Agent**: Nightly synthetic Q&A generation and negative feedback clustering.
-- [ ] **Self-Healing Remediation**: Automated Cypher patch proposals (e.g., `ADD_MISSING_RELATIONSHIP`) requiring human admin approval.
-- [ ] **User Personalization**: Safe, ACL-bounded user memory for response styling and frequent topic reranking.
-- [ ] **Advanced Evaluation**: Integration of Ragas or TruLens for automated faithfulness and context precision scoring.
+- [x] **Evaluation Baseline**: 25-case `evaluation/golden_dataset.json` + Faithfulness, Context Precision, Answer Relevance, and ACL compliance scoring.
+- [x] **Auditor Agent**: Nightly cron runner (`scripts/nightly_auditor.py`), `AuditRun` persistence, and negative feedback clustering.
+- [x] **Self-Healing Remediation**: `(:Issue)` generation with LLM-proposed Cypher patches, safety guardrails, and human admin approval endpoints.
+- [x] **Production Polish**: ACL-partitioned semantic query cache + `(:UserMemory)` personalization without bypassing ACLs.
 
 ---
 

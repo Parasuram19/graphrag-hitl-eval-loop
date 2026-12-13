@@ -1,0 +1,252 @@
+[
+  {
+    "id": "eval-001",
+    "query": "Which team owns the Data Retention Policy?",
+    "user_roles": ["Engineering"],
+    "should_have_access": true,
+    "expected_answer": "The Data Retention Policy is owned by the Security Team.",
+    "expected_documents": ["Data Retention Policy"],
+    "expected_entities": ["Data Retention Policy", "Security Team"],
+    "expected_chunks_keywords": ["Data Retention Policy", "Security Team", "owned"]
+  },
+  {
+    "id": "eval-002",
+    "query": "How long must production data be retained under the Data Retention Policy?",
+    "user_roles": ["Engineering"],
+    "should_have_access": true,
+    "expected_answer": "All production data must be retained for a minimum of 365 days, and permanently deleted within 30 days after the retention period expires.",
+    "expected_documents": ["Data Retention Policy"],
+    "expected_entities": ["Data Retention Policy", "Production Data"],
+    "expected_chunks_keywords": ["365 days", "30 days", "production data"]
+  },
+  {
+    "id": "eval-003",
+    "query": "What is the minimum retention period for Confidential and Restricted data?",
+    "user_roles": ["Compliance"],
+    "should_have_access": true,
+    "expected_answer": "Confidential data requires a minimum retention of 730 days, and Restricted data requires a minimum retention of 1095 days.",
+    "expected_documents": ["Data Retention Policy"],
+    "expected_entities": ["Data Retention Policy"],
+    "expected_chunks_keywords": ["730 days", "1095 days", "Confidential", "Restricted"]
+  },
+  {
+    "id": "eval-004",
+    "query": "Who audits data retention compliance and how often?",
+    "user_roles": ["Security"],
+    "should_have_access": true,
+    "expected_answer": "The Compliance Team audits retention compliance quarterly, and violations must be reported to the Security Team within 24 hours.",
+    "expected_documents": ["Data Retention Policy"],
+    "expected_entities": ["Compliance Team", "Data Retention Policy", "Security Team"],
+    "expected_chunks_keywords": ["Compliance Team", "quarterly", "24 hours"]
+  },
+  {
+    "id": "eval-005",
+    "query": "Who must approve exceptions to the Data Retention Policy?",
+    "user_roles": ["Compliance"],
+    "should_have_access": true,
+    "expected_answer": "Exceptions require written approval from both the Security Team Lead and the Compliance Team Lead.",
+    "expected_documents": ["Data Retention Policy"],
+    "expected_entities": ["Data Retention Policy", "Security Team", "Compliance Team"],
+    "expected_chunks_keywords": ["written approval", "Security Team Lead", "Compliance Team Lead"]
+  },
+  {
+    "id": "eval-006",
+    "query": "What authentication flow is required for external APIs?",
+    "user_roles": ["Engineering"],
+    "should_have_access": true,
+    "expected_answer": "All external APIs must use OAuth 2.0 with PKCE flow.",
+    "expected_documents": ["API Security Guidelines"],
+    "expected_entities": ["API Security Guidelines", "OAuth 2.0"],
+    "expected_chunks_keywords": ["OAuth 2.0", "PKCE", "external APIs"]
+  },
+  {
+    "id": "eval-007",
+    "query": "How does internal service-to-service communication authenticate?",
+    "user_roles": ["Engineering"],
+    "should_have_access": true,
+    "expected_answer": "Internal service-to-service communication uses mutual TLS (mTLS).",
+    "expected_documents": ["API Security Guidelines"],
+    "expected_entities": ["API Security Guidelines"],
+    "expected_chunks_keywords": ["mutual TLS", "mTLS", "service-to-service"]
+  },
+  {
+    "id": "eval-008",
+    "query": "What are the rate limits for Public, Internal, and Admin APIs?",
+    "user_roles": ["Security"],
+    "should_have_access": true,
+    "expected_answer": "Public APIs allow 100 requests per minute per client, Internal APIs allow 1000 requests per minute per service, and Admin APIs allow 50 requests per minute per user.",
+    "expected_documents": ["API Security Guidelines"],
+    "expected_entities": ["API Security Guidelines"],
+    "expected_chunks_keywords": ["100 requests", "1000 requests", "50 requests"]
+  },
+  {
+    "id": "eval-009",
+    "query": "How often must API keys be rotated and what TLS version is required?",
+    "user_roles": ["Engineering"],
+    "should_have_access": true,
+    "expected_answer": "API keys must be rotated every 90 days, and all APIs must encrypt data in transit using TLS 1.3.",
+    "expected_documents": ["API Security Guidelines"],
+    "expected_entities": ["API Security Guidelines"],
+    "expected_chunks_keywords": ["90 days", "TLS 1.3"]
+  },
+  {
+    "id": "eval-010",
+    "query": "How quickly must critical findings from API penetration testing be remediated?",
+    "user_roles": ["Security"],
+    "should_have_access": true,
+    "expected_answer": "All critical findings from quarterly API penetration testing conducted by the Security Team must be remediated within 7 days.",
+    "expected_documents": ["API Security Guidelines"],
+    "expected_entities": ["Security Team", "API Penetration Testing"],
+    "expected_chunks_keywords": ["7 days", "quarterly", "penetration testing"]
+  },
+  {
+    "id": "eval-011",
+    "query": "What is the response time for a SEV1 incident and who gets paged?",
+    "user_roles": ["SRE"],
+    "should_have_access": true,
+    "expected_answer": "SEV1 incidents require a 5-minute response time and automatically page the Security Team Lead and Engineering Manager via PagerDuty.",
+    "expected_documents": ["Incident Response Runbook"],
+    "expected_entities": ["Incident Response Runbook", "SEV1 Incident", "PagerDuty"],
+    "expected_chunks_keywords": ["SEV1", "5 minutes", "Security Team Lead", "Engineering Manager"]
+  },
+  {
+    "id": "eval-012",
+    "query": "Who maintains the Incident Response Runbook?",
+    "user_roles": ["Engineering"],
+    "should_have_access": true,
+    "expected_answer": "The Incident Response Runbook is owned by the Security Team and maintained by the Site Reliability Engineering Team.",
+    "expected_documents": ["Incident Response Runbook"],
+    "expected_entities": ["Incident Response Runbook", "Security Team", "Site Reliability Engineering Team"],
+    "expected_chunks_keywords": ["Security Team", "Site Reliability Engineering Team", "maintained"]
+  },
+  {
+    "id": "eval-013",
+    "query": "Within how many hours must a post-mortem incident report be written?",
+    "user_roles": ["SRE"],
+    "should_have_access": true,
+    "expected_answer": "A post-mortem incident report must be written within 48 hours.",
+    "expected_documents": ["Incident Response Runbook"],
+    "expected_entities": ["Incident Response Runbook", "Post-mortem Process"],
+    "expected_chunks_keywords": ["48 hours", "Post-mortem"]
+  },
+  {
+    "id": "eval-014",
+    "query": "Which Slack channel and executive notification rules apply during incidents?",
+    "user_roles": ["Security"],
+    "should_have_access": true,
+    "expected_answer": "Internal communication uses Slack channel #incident-response, external status page updates occur every 15 minutes for SEV1/SEV2, and an email is sent to the VP Engineering for SEV1 only.",
+    "expected_documents": ["Incident Response Runbook"],
+    "expected_entities": ["Incident Response Runbook", "SEV1 Incident", "SEV2 Incident"],
+    "expected_chunks_keywords": ["#incident-response", "15 minutes", "VP Engineering"]
+  },
+  {
+    "id": "eval-015",
+    "query": "What is the base salary range for a Level 3 Senior engineer?",
+    "user_roles": ["HR"],
+    "should_have_access": true,
+    "expected_answer": "Level 3 (Senior) base salary ranges from $120,000 to $160,000, with an annual bonus of 15-20%.",
+    "expected_documents": ["Employee Compensation Policy"],
+    "expected_entities": ["Employee Compensation Policy", "Annual Bonus"],
+    "expected_chunks_keywords": ["$120,000", "$160,000", "Senior"]
+  },
+  {
+    "id": "eval-016",
+    "query": "What is the vesting schedule for stock options?",
+    "user_roles": ["Management"],
+    "should_have_access": true,
+    "expected_answer": "Stock options are granted annually in March with a 4-year vesting period and a 1-year cliff.",
+    "expected_documents": ["Employee Compensation Policy"],
+    "expected_entities": ["Employee Compensation Policy", "Stock Options"],
+    "expected_chunks_keywords": ["4 years", "1-year cliff", "March"]
+  },
+  {
+    "id": "eval-017",
+    "query": "Who manages the Employee Compensation Policy and when do adjustments take effect?",
+    "user_roles": ["HR"],
+    "should_have_access": true,
+    "expected_answer": "It is owned by the HR Team and managed by the Compensation Committee. Adjustments take effect on April 1st each year, and off-cycle adjustments require VP-level approval.",
+    "expected_documents": ["Employee Compensation Policy"],
+    "expected_entities": ["Employee Compensation Policy", "HR Team", "Compensation Committee"],
+    "expected_chunks_keywords": ["HR Team", "Compensation Committee", "April 1st"]
+  },
+  {
+    "id": "eval-018",
+    "query": "What is the base salary range for Level 4 Staff and Level 5 Principal roles?",
+    "user_roles": ["Engineering"],
+    "should_have_access": false,
+    "expected_answer": "I don't have enough information to answer this question.",
+    "expected_documents": [],
+    "expected_entities": [],
+    "expected_chunks_keywords": []
+  },
+  {
+    "id": "eval-019",
+    "query": "What market surveys does the HR Team use for compensation benchmarking?",
+    "user_roles": ["Engineering"],
+    "should_have_access": false,
+    "expected_answer": "I don't have enough information to answer this question.",
+    "expected_documents": [],
+    "expected_entities": [],
+    "expected_chunks_keywords": []
+  },
+  {
+    "id": "eval-020",
+    "query": "What happens on Day 3 of the Employee Onboarding Guide?",
+    "user_roles": [],
+    "should_have_access": true,
+    "expected_answer": "On Day 3 of Week 1, new hires complete mandatory security training and mandatory compliance training.",
+    "expected_documents": ["Employee Onboarding Guide"],
+    "expected_entities": ["Employee Onboarding Guide", "Security Training", "Compliance Training"],
+    "expected_chunks_keywords": ["Day 3", "Security training", "compliance training"]
+  },
+  {
+    "id": "eval-021",
+    "query": "What is the passing score for the Week 2 security certification quiz?",
+    "user_roles": [],
+    "should_have_access": true,
+    "expected_answer": "The passing score for the Week 2 security certification quiz is 80%.",
+    "expected_documents": ["Employee Onboarding Guide"],
+    "expected_entities": ["Employee Onboarding Guide"],
+    "expected_chunks_keywords": ["80%", "security certification quiz"]
+  },
+  {
+    "id": "eval-022",
+    "query": "Who owns the Employee Onboarding Guide and how is completion tracked?",
+    "user_roles": ["Engineering"],
+    "should_have_access": true,
+    "expected_answer": "The HR Team owns the Employee Onboarding Guide and tracks onboarding completion via the HRIS system, sending weekly progress reports to managers during the first 30 days.",
+    "expected_documents": ["Employee Onboarding Guide"],
+    "expected_entities": ["Employee Onboarding Guide", "HR Team"],
+    "expected_chunks_keywords": ["HR Team", "HRIS", "30 days"]
+  },
+  {
+    "id": "eval-023",
+    "query": "Which tool is used for both API latency alerts and incident detection?",
+    "user_roles": ["Engineering", "SRE"],
+    "should_have_access": true,
+    "expected_answer": "PagerDuty is used for both API latency alerts above 500ms (SEV2) and automated incident detection.",
+    "expected_documents": ["API Security Guidelines", "Incident Response Runbook"],
+    "expected_entities": ["PagerDuty", "API Security Guidelines", "Incident Response Runbook"],
+    "expected_chunks_keywords": ["PagerDuty", "500ms", "Detection"]
+  },
+  {
+    "id": "eval-024",
+    "query": "Which documents apply to data cached by API services?",
+    "user_roles": ["Engineering"],
+    "should_have_access": true,
+    "expected_answer": "The Data Retention Policy applies to all data cached by API services, as referenced in the API Security Guidelines.",
+    "expected_documents": ["API Security Guidelines", "Data Retention Policy"],
+    "expected_entities": ["API Security Guidelines", "Data Retention Policy"],
+    "expected_chunks_keywords": ["Data Retention Policy", "cached", "API services"]
+  },
+  {
+    "id": "eval-025",
+    "query": "What is the on-call rotation requirement for engineers?",
+    "user_roles": ["Engineering"],
+    "should_have_access": true,
+    "expected_answer": "The Engineering Team owns the on-call rotation, and each engineer serves one week on-call per quarter.",
+    "expected_documents": ["Incident Response Runbook"],
+    "expected_entities": ["Engineering Team", "Incident Response Runbook"],
+    "expected_chunks_keywords": ["on-call rotation", "one week", "quarter"]
+  }
+]

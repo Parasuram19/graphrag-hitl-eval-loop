@@ -25,6 +25,19 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     openrouter_model: str = "anthropic/claude-3.5-sonnet"
 
+    # Phase 1 & 2: Evaluation & Auditor settings
+    golden_dataset_path: str = "evaluation/golden_dataset.json"
+    auditor_min_faithfulness: float = 0.75
+    auditor_min_context_precision: float = 0.70
+    auditor_min_answer_relevance: float = 0.75
+    auditor_negative_feedback_threshold: int = 2
+
+    # Phase 4: Semantic Cache settings
+    semantic_cache_enabled: bool = True
+    semantic_cache_threshold: float = 0.92
+    semantic_cache_ttl_seconds: int = 3600
+    semantic_cache_max_entries: int = 500
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

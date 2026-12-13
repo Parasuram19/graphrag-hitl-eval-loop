@@ -37,6 +37,9 @@ class Neo4jRepository:
             "CREATE CONSTRAINT chunk_id_unique IF NOT EXISTS FOR (c:Chunk) REQUIRE c.id IS UNIQUE",
             "CREATE CONSTRAINT entity_name_unique IF NOT EXISTS FOR (e:Entity) REQUIRE e.name IS UNIQUE",
             "CREATE CONSTRAINT role_name_unique IF NOT EXISTS FOR (r:Role) REQUIRE r.name IS UNIQUE",
+            "CREATE CONSTRAINT user_id_unique IF NOT EXISTS FOR (u:User) REQUIRE u.id IS UNIQUE",
+            "CREATE CONSTRAINT issue_id_unique IF NOT EXISTS FOR (i:Issue) REQUIRE i.id IS UNIQUE",
+            "CREATE CONSTRAINT audit_id_unique IF NOT EXISTS FOR (a:AuditRun) REQUIRE a.id IS UNIQUE",
         ]
 
         with self.driver.session(database=self.database) as session:
@@ -238,7 +241,7 @@ class Neo4jRepository:
         query = f"""
         CALL db.index.vector.queryNodes('{self.vector_index_name}', $limit, $embedding)
         YIELD node AS chunk, score
-        OPTIONAL MATCH (d:Document {{id: chunk.document_id}})
+        MATCH (d:Document {{id: chunk.document_id}})
         WHERE d.public = true
            OR EXISTS {{
                 MATCH (r:Role)-[:CAN_ACCESS]->(d)
@@ -277,7 +280,7 @@ class Neo4jRepository:
         MATCH (e:Entity)
         WHERE toLower(e.name) CONTAINS toLower(term)
         MATCH (e)<-[:MENTIONS]-(c:Chunk)
-        OPTIONAL MATCH (d:Document {id: c.document_id})
+        MATCH (d:Document {id: c.document_id})
         WHERE d.public = true
            OR EXISTS {
                 MATCH (r:Role)-[:CAN_ACCESS]->(d)
@@ -578,3 +581,294 @@ class Neo4jRepository:
 
         with self.driver.session(database=self.database) as session:
             return session.execute_write(_tx)
+
+    # ------------------------------------------------------------------
+    # Phase 2: Auditor & Negative Feedback Clustering
+    # ------------------------------------------------------------------
+
+    def get_negative_feedback_clusters(self, min_count: int = 2) -> List[Dict[str, Any]]:
+        """Cluster negative feedback (rating = -1) by entity with sample comments and documents."""
+        query = """
+        MATCH (f:Feedback)-[:ABOUT_ENTITY]->(e:Entity)
+        WHERE f.rating = -1
+        OPTIONAL MATCH (f)-[:ABOUT_DOCUMENT]->(d:Document)
+        WITH e,
+             count(DISTINCT f) AS negative_count,
+             collect(DISTINCT f.feedback_type) AS feedback_types,
+             collect(DISTINCT f.comment) AS comments,
+             collect(DISTINCT d.title) AS affected_documents
+        WHERE negative_count >= $min_count
+        RETURN e.name AS entity_name,
+               negative_count,
+               feedback_types,
+               [c IN comments WHERE c IS NOT NULL AND c <> ''][0..5] AS sample_comments,
+               [doc IN affected_documents WHERE doc IS NOT NULL] AS affected_documents
+        ORDER BY negative_count DESC
+        """
+        with self.driver.session(database=self.database) as session:
+            result = session.run(query, min_count=min_count)
+            return [record.data() for record in result]
+
+    def save_audit_run(
+        self,
+        *,
+        audit_id: str,
+        avg_faithfulness: float,
+        avg_context_precision: float,
+        avg_answer_relevance: float,
+        pass_rate: float,
+        total_cases: int,
+        status: str,
+    ) -> None:
+        """Persist an evaluation audit run summary in Neo4j."""
+        query = """
+        CREATE (a:AuditRun {
+            id: $audit_id,
+            avg_faithfulness: $avg_faithfulness,
+            avg_context_precision: $avg_context_precision,
+            avg_answer_relevance: $avg_answer_relevance,
+            pass_rate: $pass_rate,
+            total_cases: $total_cases,
+            status: $status,
+            created_at: datetime()
+        })
+        """
+        with self.driver.session(database=self.database) as session:
+            session.run(
+                query,
+                audit_id=audit_id,
+                avg_faithfulness=avg_faithfulness,
+                avg_context_precision=avg_context_precision,
+                avg_answer_relevance=avg_answer_relevance,
+                pass_rate=pass_rate,
+                total_cases=total_cases,
+                status=status,
+            ).consume()
+
+    # ------------------------------------------------------------------
+    # Phase 3: Self-Healing Issues & Safe Cypher Remediation
+    # ------------------------------------------------------------------
+
+    def get_graph_context_for_entity(self, entity_name: str) -> Dict[str, Any]:
+        """Fetch existing relationships and mentioning documents for an entity."""
+        query = """
+        OPTIONAL MATCH (e:Entity {name: $entity_name})
+        OPTIONAL MATCH (e)-[r]->(out_e:Entity)
+        OPTIONAL MATCH (in_e:Entity)-[r_in]->(e)
+        OPTIONAL MATCH (d:Document)-[:MENTIONS]->(e)
+        RETURN e.name AS entity_name,
+               e.kind AS entity_kind,
+               collect(DISTINCT {type: type(r), target: out_e.name}) AS outgoing_relationships,
+               collect(DISTINCT {source: in_e.name, type: type(r_in)}) AS incoming_relationships,
+               collect(DISTINCT d.title) AS documents
+        """
+        with self.driver.session(database=self.database) as session:
+            record = session.run(query, entity_name=entity_name).single()
+            return record.data() if record else {"entity_name": entity_name}
+
+    def create_issue(
+        self,
+        *,
+        issue_id: str,
+        title: str,
+        description: str,
+        source_type: str,
+        severity: str,
+        target_entity: Optional[str],
+        proposed_cypher: Optional[str],
+        rationale: Optional[str],
+        audit_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Create an (:Issue) node linked to target entity and optional audit run."""
+        def _tx(tx):
+            rec = tx.run(
+                """
+                CREATE (issue:Issue {
+                    id: $issue_id,
+                    title: $title,
+                    description: $description,
+                    source_type: $source_type,
+                    severity: $severity,
+                    status: 'PENDING_APPROVAL',
+                    target_entity: $target_entity,
+                    proposed_cypher: $proposed_cypher,
+                    rationale: $rationale,
+                    created_at: toString(datetime()),
+                    updated_at: toString(datetime())
+                })
+                RETURN issue {.*} AS issue
+                """,
+                issue_id=issue_id,
+                title=title,
+                description=description,
+                source_type=source_type,
+                severity=severity,
+                target_entity=target_entity,
+                proposed_cypher=proposed_cypher,
+                rationale=rationale,
+            ).single()
+
+            if target_entity:
+                tx.run(
+                    """
+                    MATCH (issue:Issue {id: $issue_id})
+                    MATCH (e:Entity {name: $target_entity})
+                    MERGE (issue)-[:TARGETS]->(e)
+                    """,
+                    issue_id=issue_id,
+                    target_entity=target_entity,
+                )
+
+            if audit_id:
+                tx.run(
+                    """
+                    MATCH (issue:Issue {id: $issue_id})
+                    MATCH (a:AuditRun {id: $audit_id})
+                    MERGE (issue)-[:DETECTED_BY]->(a)
+                    """,
+                    issue_id=issue_id,
+                    audit_id=audit_id,
+                )
+
+            return rec["issue"]
+
+        with self.driver.session(database=self.database) as session:
+            return session.execute_write(_tx)
+
+    def list_issues(self, status: Optional[str] = None) -> List[Dict[str, Any]]:
+        query = """
+        MATCH (issue:Issue)
+        WHERE $status IS NULL OR issue.status = $status
+        RETURN issue {.*} AS issue
+        ORDER BY issue.created_at DESC
+        """
+        with self.driver.session(database=self.database) as session:
+            result = session.run(query, status=status)
+            return [record["issue"] for record in result]
+
+    def get_issue(self, issue_id: str) -> Optional[Dict[str, Any]]:
+        query = """
+        MATCH (issue:Issue {id: $issue_id})
+        RETURN issue {.*} AS issue
+        """
+        with self.driver.session(database=self.database) as session:
+            rec = session.run(query, issue_id=issue_id).single()
+            return rec["issue"] if rec else None
+
+    def update_issue_status(
+        self,
+        *,
+        issue_id: str,
+        status: str,
+        reviewer_id: Optional[str] = None,
+        review_note: Optional[str] = None,
+        proposed_cypher: Optional[str] = None,
+        execution_result: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        query = """
+        MATCH (issue:Issue {id: $issue_id})
+        SET issue.status = $status,
+            issue.reviewer_id = coalesce($reviewer_id, issue.reviewer_id),
+            issue.review_note = coalesce($review_note, issue.review_note),
+            issue.proposed_cypher = coalesce($proposed_cypher, issue.proposed_cypher),
+            issue.execution_result = coalesce($execution_result, issue.execution_result),
+            issue.updated_at = toString(datetime())
+        RETURN issue {.*} AS issue
+        """
+        with self.driver.session(database=self.database) as session:
+            rec = session.run(
+                query,
+                issue_id=issue_id,
+                status=status,
+                reviewer_id=reviewer_id,
+                review_note=review_note,
+                proposed_cypher=proposed_cypher,
+                execution_result=execution_result,
+            ).single()
+            return rec["issue"] if rec else None
+
+    @staticmethod
+    def validate_safe_cypher(cypher: str) -> None:
+        """Reject destructive or administrative Cypher statements before execution."""
+        if not cypher or not cypher.strip():
+            raise ValueError("Cypher patch cannot be empty.")
+
+        forbidden_patterns = [
+            r"\bDROP\b",
+            r"\bDETACH\s+DELETE\b",
+            r"\bDELETE\b",
+            r"\bREMOVE\b",
+            r"\bLOAD\s+CSV\b",
+            r"\bCALL\s+dbms\b",
+            r"\bCALL\s+apoc\b",
+            r"\bCREATE\s+INDEX\b",
+            r"\bCREATE\s+CONSTRAINT\b",
+        ]
+        for pattern in forbidden_patterns:
+            if re.search(pattern, cypher, flags=re.IGNORECASE):
+                raise ValueError(
+                    f"Unsafe Cypher operation blocked by guardrail: matched '{pattern}'."
+                )
+
+    def execute_approved_cypher(self, cypher: str) -> Dict[str, Any]:
+        """Validate and execute an admin-approved Cypher patch."""
+        self.validate_safe_cypher(cypher)
+
+        def _tx(tx):
+            result = tx.run(cypher)
+            summary = result.consume()
+            counters = summary.counters
+            return {
+                "nodes_created": counters.nodes_created,
+                "relationships_created": counters.relationships_created,
+                "properties_set": counters.properties_set,
+                "labels_added": counters.labels_added,
+            }
+
+        with self.driver.session(database=self.database) as session:
+            return session.execute_write(_tx)
+
+    # ------------------------------------------------------------------
+    # Phase 4: User Personalization (UserMemory)
+    # ------------------------------------------------------------------
+
+    def upsert_user_memory(
+        self,
+        *,
+        user_id: str,
+        response_style: str,
+        tone: str,
+        preferred_format: str,
+        custom_instructions: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        query = """
+        MERGE (u:User {id: $user_id})
+        MERGE (u)-[:HAS_MEMORY]->(m:UserMemory {user_id: $user_id})
+        SET m.response_style = $response_style,
+            m.tone = $tone,
+            m.preferred_format = $preferred_format,
+            m.custom_instructions = $custom_instructions,
+            m.updated_at = toString(datetime())
+        RETURN m {.*} AS memory
+        """
+        with self.driver.session(database=self.database) as session:
+            rec = session.run(
+                query,
+                user_id=user_id,
+                response_style=response_style,
+                tone=tone,
+                preferred_format=preferred_format,
+                custom_instructions=custom_instructions,
+            ).single()
+            return rec["memory"]
+
+    def get_user_memory(self, user_id: str) -> Optional[Dict[str, Any]]:
+        if not user_id:
+            return None
+        query = """
+        MATCH (u:User {id: $user_id})-[:HAS_MEMORY]->(m:UserMemory)
+        RETURN m {.*} AS memory
+        """
+        with self.driver.session(database=self.database) as session:
+            rec = session.run(query, user_id=user_id).single()
+            return rec["memory"] if rec else None
